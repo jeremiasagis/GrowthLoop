@@ -116,7 +116,7 @@ function StageBody({ st, init, hasSession }: { st: StageKey; init: Initiative; h
             ))}
           </div>
         )}
-        {!!d?.pausedCount && <p className="muted" style={{ fontSize: "var(--t-xs)" }}>{d.pausedCount} {d.pausedCount === 1 ? "tensión guardada" : "tensiones guardadas"} como iniciativas pausadas del equipo.</p>}
+        {!!d?.pausedCount && <p className="muted" style={{ fontSize: "var(--t-xs)" }}>{d.pausedCount} {d.pausedCount === 1 ? "tensión guardada" : "tensiones guardadas"} como loops pausados del equipo.</p>}
         {d?.purpose && (
           <div style={{ padding: "10px 12px", background: "color-mix(in srgb, var(--st-explore) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--st-explore) 26%, transparent)", borderRadius: "var(--r-md)" }}>
             <div className="eyebrow" style={{ color: "var(--st-explore)", marginBottom: 4 }}>Propósito del equipo</div>
@@ -477,7 +477,7 @@ export default function InitiativeDetailPage() {
   if (!team || !init) {
     return (
       <div className="screen-pad">
-        <Card pad={0}><EmptyState icon="SearchX" title="Iniciativa no encontrada">No pudimos encontrar esta iniciativa. Puede que haya sido eliminada.</EmptyState></Card>
+        <Card pad={0}><EmptyState icon="SearchX" title="Loop no encontrado">No pudimos encontrar este loop. Puede que haya sido eliminado.</EmptyState></Card>
       </div>
     );
   }
@@ -581,7 +581,7 @@ export default function InitiativeDetailPage() {
     if (!nextSt) setCeleb({ title: "¡Ciclo cerrado! 🎉", subtitle: `"${init.title}" completó una vuelta de mejora` });
     refresh();
   };
-  const doDelete = async () => { setDelBusy(true); const res = await deleteInitiative(init.id); setDelBusy(false); if (res.error) { show(res.error, "TriangleAlert"); return; } show("Iniciativa eliminada", "Trash2"); router.push(`/equipos/${team.id}`); };
+  const doDelete = async () => { setDelBusy(true); const res = await deleteInitiative(init.id); setDelBusy(false); if (res.error) { show(res.error, "TriangleAlert"); return; } show("Loop eliminado", "Trash2"); router.push(`/equipos/${team.id}`); };
 
   const discard = async (sessionId: string) => {
     if (!window.confirm("¿Descartar esta sesión? Se borra junto con sus aportes. (Solo aplica a sesiones de prueba o sin resultados.)")) return;
@@ -602,7 +602,7 @@ export default function InitiativeDetailPage() {
     const L: string[] = [];
     L.push(`Equipo: ${team.name}.`);
     if (team.data?.objective?.text) L.push(`Objetivo del equipo: ${team.data.objective.text}.`);
-    L.push(`Iniciativa: ${init.title}.${init.description ? " " + init.description : ""}`);
+    L.push(`Loop: ${init.title}.${init.description ? " " + init.description : ""}`);
     const pf = d.proof;
     if (pf?.betIf || pf?.betThen) L.push(`Apuesta: si ${pf?.betIf || "—"}, lograríamos ${pf?.betThen || "—"}. Señal: ${pf?.signalMetric || "—"}${pf?.signalTarget ? ` (meta ${pf.signalTarget})` : ""}.`);
     if (pf?.chosenIdea) L.push(`Acción probada: ${pf.chosenIdea}.`);
@@ -939,7 +939,7 @@ export default function InitiativeDetailPage() {
           <Card pad={20}>
             <SectionTitle icon="History">Línea de tiempo de sesiones</SectionTitle>
             {sessions.length === 0 ? (
-              <p className="muted" style={{ fontSize: "var(--t-sm)" }}>Todavía no se registraron sesiones para esta iniciativa.</p>
+              <p className="muted" style={{ fontSize: "var(--t-sm)" }}>Todavía no se registraron sesiones para este loop.</p>
             ) : (
               <div style={{ position: "relative" }}>
                 <div style={{ position: "absolute", left: 6, top: 8, bottom: 8, width: 2, background: "var(--line)" }} />
@@ -1010,7 +1010,7 @@ export default function InitiativeDetailPage() {
                 </div>
               )}
               {isFacil && (
-                <button onClick={() => setDelOpen(true)} style={{ marginTop: 4, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, color: "var(--risk)", fontSize: "var(--t-sm)", fontWeight: 600 }}><Icon name="Trash2" size={14} /> Eliminar iniciativa</button>
+                <button onClick={() => setDelOpen(true)} style={{ marginTop: 4, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, color: "var(--risk)", fontSize: "var(--t-sm)", fontWeight: 600 }}><Icon name="Trash2" size={14} /> Eliminar loop</button>
               )}
             </div>
           </Card>
@@ -1057,8 +1057,8 @@ export default function InitiativeDetailPage() {
             </div>
             <p className="muted" style={{ fontSize: "var(--t-sm)", marginBottom: 12 }}>
               {nextSt
-                ? <>La iniciativa pasa a <b style={{ color: STAGES[nextSt].color }}>{STAGES[nextSt].label}</b>. Lo acumulado queda guardado y siempre se puede volver atrás cambiando la etapa.</>
-                : <>El ciclo se cierra y la iniciativa queda marcada como terminada.</>}
+                ? <>El loop pasa a <b style={{ color: STAGES[nextSt].color }}>{STAGES[nextSt].label}</b>. Lo acumulado queda guardado y siempre se puede volver atrás cambiando la etapa.</>
+                : <>El ciclo se cierra y el loop queda marcado como terminado.</>}
             </p>
             {nextSt && (() => {
               const rec = retrosForStage(nextSt).find((r) => r.recommended && r.implemented) ?? retrosForStage(nextSt).find((r) => r.implemented);

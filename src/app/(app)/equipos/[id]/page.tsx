@@ -11,14 +11,14 @@ import {
   createInitiative, createObjective, deleteTeam, getFacilitators, getInitiatives, getOrg, getTeam, inviteMember,
   markCelebrated, mergeTeamData, removeTeamMember, setInitiativeObjective, setInitiativeStage, setInitiativeStatus, setObjectiveStatus, setTeamCadence, setTeamObjective, updateInitiative,
 } from "@/lib/repository";
-import { CYCLE_STAGES, FOUNDING_QUESTIONS, PULSE_DIMS, STAGES, dimVal, planLimits, teamLiveStage, teamPulseDims, to5, type Initiative, type PulseDim, type StageKey, type Team, type TeamObjective } from "@/lib/data";
+import { CYCLE_STAGES, FOUNDING_QUESTIONS, PULSE_DIMS, STAGES, dimVal, planLimits, teamLiveStage, teamPulseDims, to5, type Initiative, type PulseDim, type SessionLog, type StageKey, type Team, type TeamObjective } from "@/lib/data";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { useToast } from "@/components/Toast";
 import { createLiveSession, getOpenSessionForTeam, setResult, type LiveSession } from "@/lib/session";
 import { JoinModal } from "@/components/session/JoinModal";
 import { SessionLauncher } from "@/components/SessionLauncher";
-import { retrosForStage, INTENTS, curationOf, type RetroDefinition, type RetroIntent } from "@/lib/retros/registry";
+import { retrosForStage, retroById, INTENTS, curationOf, type RetroDefinition, type RetroIntent } from "@/lib/retros/registry";
 import { SignalProgressChart } from "@/components/SignalProgressChart";
 import { TeamExecReport } from "@/components/TeamExecReport";
 import { TeamCommitments } from "@/components/TeamCommitments";
@@ -31,8 +31,11 @@ import { OnlinePresence } from "@/components/OnlinePresence";
 import { usePresence } from "@/lib/presence";
 import { teamProgress } from "@/lib/gamification";
 import { LOOP_PLAYBOOKS, playbookByKey } from "@/lib/playbooks";
+import { SituationCards } from "@/components/team/SituationCards";
+import { SessionFollowUp, loopSeedFromSession } from "@/components/team/SessionFollowUp";
+import { TeamMenu } from "@/components/team/TeamMenu";
 
-function SessionsLog({ team }: { team: Team }) {
+function SessionsLog({ team, onCreateLoop }: { team: Team; onCreateLoop?: (s: SessionLog) => void }) {
   const [n, setN] = useState(8);
   const shown = team.sessions.slice(0, n);
   return (
@@ -57,6 +60,12 @@ function SessionsLog({ team }: { team: Team }) {
                     pulso {s.pulse} {s.delta !== 0 && <Trend dir={s.delta >= 0 ? "up" : "down"} value={(s.delta >= 0 ? "+" : "") + s.delta} />}
                   </span>
                 </div>
+                {onCreateLoop && !s.initiativeId && i < 3 && (
+                  <button onClick={() => onCreateLoop(s)} title="Sostener en el tiempo lo que salió de esta sesión"
+                    style={{ marginTop: 6, display: "inline-flex", alignItems: "center", gap: 5, fontSize: "var(--t-xs)", fontWeight: 600, color: "var(--green)" }}>
+                    <Icon name="RefreshCw" size={12} /> Convertir en loop
+                  </button>
+                )}
               </div>
             </div>
           );
@@ -314,9 +323,9 @@ function ContractModal({ team, onClose }: { team: Team; onClose: () => void }) {
 }
 
 /** Recetas de loop: plantillas pre-armadas para problemas típicos (sin IA, todos los planes). */
-function InitiativeModal({ teamId, editing, onClose, onSaved }: { teamId: string; editing?: Initiative; onClose: () => void; onSaved: () => void }) {
-  const [title, setTitle] = useState(editing?.title ?? "");
-  const [desc, setDesc] = useState(editing?.description ?? "");
+function InitiativeModal({ teamId, editing, initial, onClose, onSaved }: { teamId: string; editing?: Initiative; initial?: { title?: string; description?: string }; onClose: () => void; onSaved: () => void }) {
+  const [title, setTitle] = useState(editing?.title ?? initial?.title ?? "");
+  const [desc, setDesc] = useState(editing?.description ?? initial?.description ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const valid = title.trim().length > 2;
@@ -372,7 +381,7 @@ function InitiativeModal({ teamId, editing, onClose, onSaved }: { teamId: string
           <div style={{ width: 40, height: 40, borderRadius: "var(--r-md)", background: "var(--success-bg)", color: "var(--green)", display: "grid", placeItems: "center" }}><Icon name="Target" size={20} /></div>
           <h3 style={{ fontSize: "var(--t-lg)", fontWeight: 700 }}>{editing ? "Editar loop" : "Crear loop"}</h3>
         </div>
-        <p className="muted" style={{ fontSize: "var(--t-sm)", marginBottom: 18 }}>{editing ? "Actualizá el objetivo o el detalle de la iniciativa." : <>Definí qué va a trabajar el equipo. Arranca en <b style={{ color: "var(--st-explore)" }}>Exploración</b> y después avanza por las etapas del ciclo.</>}</p>
+        <p className="muted" style={{ fontSize: "var(--t-sm)", marginBottom: 18 }}>{editing ? "Actualizá el objetivo o el detalle del loop." : <>Definí qué va a trabajar el equipo. Arranca en <b style={{ color: "var(--st-explore)" }}>Exploración</b> y después avanza por las etapas del ciclo.</>}</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {!editing && (
             <div style={{ padding: 14, borderRadius: "var(--r-md)", border: "1px solid color-mix(in srgb, var(--violet) 30%, var(--line))", background: "color-mix(in srgb, var(--violet) 6%, var(--card))" }}>
@@ -430,7 +439,7 @@ function InitiativeModal({ teamId, editing, onClose, onSaved }: { teamId: string
         )}
         <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button icon="Check" disabled={!valid || busy} onClick={save}>{busy ? "Guardando…" : editing ? "Guardar cambios" : "Crear iniciativa"}</Button>
+          <Button icon="Check" disabled={!valid || busy} onClick={save}>{busy ? "Guardando…" : editing ? "Guardar cambios" : "Crear loop"}</Button>
         </div>
       </div>
     </div>
@@ -513,7 +522,7 @@ function InitiativeCard({ team, init, isFacil, onChanged, onEdit }: { team: Team
     const res = await setInitiativeStatus(init.id, status);
     setBusy(false);
     if (res.error) show(res.error, "TriangleAlert");
-    else { show(status === "done" ? "Iniciativa cerrada" : status === "paused" ? "Iniciativa pausada" : "Iniciativa reactivada", "Check"); onChanged(); }
+    else { show(status === "done" ? "Loop cerrado" : status === "paused" ? "Loop pausado" : "Loop reactivado", "Check"); onChanged(); }
   };
 
   return (
@@ -618,7 +627,7 @@ function ObjetivoCard({ teamId, objective, isFacil, onSaved }: { teamId: string;
   if (editing || (!objective && isFacil)) {
     return (
       <Card pad={18} style={{ borderColor: "color-mix(in srgb, var(--green) 35%, var(--line))" }}>
-        <SectionTitle icon="Compass" sub="El Norte al que apuntan las iniciativas">Objetivo del equipo</SectionTitle>
+        <SectionTitle icon="Compass" sub="El Norte al que apuntan los loops">Objetivo del equipo</SectionTitle>
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4 }}>
           <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="¿Qué quiere lograr este equipo? En una frase. Ej: reducir a la mitad el tiempo de respuesta a clientes." style={{ ...inputStyle, minHeight: 60, resize: "vertical" }} />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }} className="modesel-grid">
@@ -742,7 +751,7 @@ function RitmoPanel({ team, isFacil, onSaved }: { team: Team; isFacil: boolean; 
           <p className="muted" style={{ fontSize: "var(--t-xs)", marginTop: 8, lineHeight: 1.5 }}>
             {actual >= expected
               ? "Vienen sosteniendo el ritmo que se propusieron. 💪"
-              : `Para el ritmo ${label.toLowerCase()} se esperan ${expected} ${expected === 1 ? "sesión" : "sesiones"} en 30 días y ${actual === 0 ? "todavía no hicieron ninguna" : `hicieron ${actual}`}.${isFacil ? " Abrí una sesión desde una iniciativa para acercarte." : ""}`}
+              : `Para el ritmo ${label.toLowerCase()} se esperan ${expected} ${expected === 1 ? "sesión" : "sesiones"} en 30 días y ${actual === 0 ? "todavía no hicieron ninguna" : `hicieron ${actual}`}.${isFacil ? " Abrí una sesión desde Inicio para acercarte." : ""}`}
           </p>
         </div>
       </Card>
@@ -788,7 +797,7 @@ function PrimerosPasos({ team, isFacil, onInvite, onGoTab }: { team: Team; isFac
     { done: membersDone, n: 1, title: "Invitá a los integrantes", desc: "Sumá al equipo para que participen en vivo.", btn: "Invitar", icon: "UserPlus", launch: false, onClick: onInvite },
     { done: fodaDone, n: 2, title: "Hagan el FODA del equipo", desc: "El diagnóstico inicial: fortalezas, oportunidades, debilidades y amenazas, en vivo y anónimo.", btn: launching ? "Abriendo…" : "Iniciar FODA", icon: "Grid2x2", launch: true, onClick: () => startSession("foda") },
     { done: contractDone, n: 3, title: "Hagan la Sesión Fundacional", desc: "Acuerden cómo va a funcionar el equipo y firmen el contrato.", btn: launching ? "Abriendo…" : "Iniciar Fundacional", icon: "Handshake", launch: true, onClick: () => startSession("founding") },
-    { done: initDone, n: 4, title: "Creá tu primer loop", desc: "Una mejora con su objetivo, que recorre el ciclo Analizar → Diseñar → Probar → Aprender.", btn: "Ir a Loops", icon: "RefreshCw", launch: false, onClick: () => onGoTab("seguimiento") },
+    { done: initDone, n: 4, title: "Convertí algo en un loop", desc: "Cuando de una sesión salga algo que valga sostener, creá un loop: una mejora con su señal, para medir si de verdad cambia.", btn: "Ver loops", icon: "RefreshCw", launch: false, onClick: () => onGoTab("seguimiento") },
   ];
   const doneCount = STEPS.filter((s) => s.done).length;
   const nextIdx = STEPS.findIndex((s) => !s.done);
@@ -915,7 +924,7 @@ function HealthCard({ team }: { team: Team }) {
       <SectionTitle icon="HeartPulse">Salud rápida</SectionTitle>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <Row label="Confianza" value={team.psychSafety ? to5(team.psychSafety).toFixed(1) + "/5" : "—"} color={lowSafety ? "var(--warning)" : "var(--success)"} pct={team.psychSafety} />
-        <Row label="Iniciativas en curso" value={inits.filter((i) => i.status === "active").length} />
+        <Row label="Loops en curso" value={inits.filter((i) => i.status === "active").length} />
         <Row label="Ideación en curso" value={inits.filter((i) => i.stage === "ideation" && i.status === "active").length} />
         <Row label="Sesiones realizadas" value={team.sessions.length} />
         {(() => {
@@ -1054,7 +1063,7 @@ function ObjetivosSection({ team, isFacil, onChanged, onGoIniciativas }: { team:
   };
   return (
     <Card pad={18} style={{ borderColor: "color-mix(in srgb, var(--green) 35%, var(--line))" }}>
-      <SectionTitle icon="Compass" sub="Los Nortes del equipo · cada uno agrupa sus iniciativas"
+      <SectionTitle icon="Compass" sub="Los Nortes del equipo · cada uno agrupa sus loops"
         right={isFacil ? <Button size="sm" variant="secondary" icon="Plus" onClick={() => setOpen((o) => !o)}>Nuevo objetivo</Button> : undefined}>
         Objetivos
       </SectionTitle>
@@ -1069,7 +1078,7 @@ function ObjetivosSection({ team, isFacil, onChanged, onGoIniciativas }: { team:
           <div style={{ display: "flex", justifyContent: "flex-end" }}><Button size="sm" icon="Check" disabled={!text.trim() || busy} onClick={create}>{busy ? "Creando…" : "Crear objetivo"}</Button></div>
         </div>
       )}
-      {actives.length === 0 && !open && <p className="muted" style={{ fontSize: "var(--t-sm)", marginTop: 6 }}>{isFacil ? "Cargá el primer objetivo: el Norte al que van a apuntar las iniciativas." : "El facilitador todavía no cargó objetivos."}</p>}
+      {actives.length === 0 && !open && <p className="muted" style={{ fontSize: "var(--t-sm)", marginTop: 6 }}>{isFacil ? "Cargá el primer objetivo: el Norte al que van a apuntar los loops." : "El facilitador todavía no cargó objetivos."}</p>}
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: actives.length ? 8 : 0 }}>
         {actives.map((o) => { const objInits = inits.filter((i) => i.objectiveId === o.id); return (
           <div key={o.id} style={{ padding: "12px 14px", background: "linear-gradient(180deg, rgba(0,232,122,0.05), var(--card-2))", border: "1px solid var(--line)", borderRadius: "var(--r-md)" }}>
@@ -1099,12 +1108,12 @@ function ObjetivosSection({ team, isFacil, onChanged, onGoIniciativas }: { team:
               ))}
               {objInits.length === 0 && (
                 <button onClick={onGoIniciativas} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 11px", borderRadius: "var(--r-sm)", textAlign: "left", border: "1px dashed var(--line-2)", color: "var(--ink-2)", fontSize: "var(--t-sm)" }}>
-                  <Icon name="Plus" size={13} /> Sin iniciativas todavía · crear una en Iniciativas
+                  <Icon name="Plus" size={13} /> Sin loops todavía · crear uno en Inicio
                 </button>
               )}
               {objInits.length > 0 && onGoIniciativas && (
                 <button onClick={onGoIniciativas} style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 5, color: "var(--green)", fontSize: "var(--t-xs)", fontWeight: 600, padding: "2px 0" }}>
-                  Ir a Iniciativas <Icon name="ArrowRight" size={12} />
+                  Ir a los loops <Icon name="ArrowRight" size={12} />
                 </button>
               )}
             </div>
@@ -1124,29 +1133,52 @@ function ObjetivosSection({ team, isFacil, onChanged, onGoIniciativas }: { team:
   );
 }
 
-function SeguimientoPanel({ team, isFacil, onOpenPulse, onInvite, onGoTab }: { team: Team; isFacil: boolean; onOpenPulse: () => void; onInvite: () => void; onGoTab?: (tab: string) => void }) {
+/** Progreso del equipo en una línea: el detalle (logros, madurez) vive en la pestaña Progreso. */
+function ProgressMini({ team, onOpen }: { team: Team; onOpen?: () => void }) {
+  const g = teamProgress(team);
+  return (
+    <button onClick={onOpen} title="Ver el progreso del equipo"
+      style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%", textAlign: "left", padding: 14, background: "var(--card)", border: "1px solid var(--line)", borderRadius: "var(--r-lg)" }}>
+      <span style={{ display: "flex", alignItems: "center", gap: 8, width: "100%" }}>
+        <Icon name="Trophy" size={15} style={{ color: "var(--green)" }} />
+        <span style={{ fontWeight: 700, fontSize: "var(--t-sm)", flex: 1, minWidth: 0 }}>{g.level.name}</span>
+        {g.streak > 0 && <span className="num" style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: "var(--t-xs)", fontWeight: 700, color: "var(--warning)" }}><Icon name="Flame" size={12} /> {g.streak}</span>}
+        <Icon name="ChevronRight" size={14} style={{ color: "var(--ink-3)" }} />
+      </span>
+      <span style={{ display: "block", width: "100%", height: 6, borderRadius: 99, background: "var(--card-2)", overflow: "hidden" }}>
+        <span style={{ display: "block", height: "100%", width: `${g.pct}%`, background: "var(--green)", borderRadius: 99 }} />
+      </span>
+      <span className="muted" style={{ fontSize: "var(--t-xs)" }}>{g.level.next != null ? `Faltan ${g.toNext} XP para el próximo nivel` : "Nivel máximo alcanzado"}</span>
+    </button>
+  );
+}
+
+function SeguimientoPanel({ team, isFacil, onGoTab, onLoopFromSession }: { team: Team; isFacil: boolean; onGoTab?: (tab: string) => void; onLoopFromSession: (s: SessionLog) => void }) {
   const router = useRouter();
-  const { show } = useToast();
   const [, setNonce] = useState(0);
   const refresh = () => setNonce((n) => n + 1);
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Initiative | null>(null);
   const [filter, setFilter] = useState<Initiative["status"]>("active");
-  // Aporte async abierto (para que el facilitador sepa que hay una recolección en curso).
-  const [asyncSession, setAsyncSession] = useState<LiveSession | null>(null);
+  const [now] = useState(() => Date.now());
+  // Sesión abierta del equipo: en vivo (para retomarla) o un aporte async en curso.
+  const [openSession, setOpenSession] = useState<LiveSession | null>(null);
   useEffect(() => {
     let active = true;
     (async () => {
       const s = await getOpenSessionForTeam(team.id);
-      if (active) setAsyncSession(s && (s.result as { async?: boolean })?.async ? s : null);
+      if (active) setOpenSession(s ?? null);
     })();
     return () => { active = false; };
   }, [team.id]);
-  // Sin candados: se puede crear una iniciativa sin haber hecho la Sesión Fundacional.
+  const asyncSession = openSession && (openSession.result as { async?: boolean } | null)?.async ? openSession : null;
+  const liveSession = openSession && !asyncSession ? openSession : null;
+  const liveName = liveSession
+    ? retroById(liveSession.retro)?.name ?? (liveSession.type === "foda" ? "FODA" : liveSession.type === "founding" ? "Sesión Fundacional" : null)
+    : null;
+  // Sin candados: se puede crear un loop sin haber hecho la Sesión Fundacional.
   const newInitiative = () => setModal(true);
   const live = getTeam(team.id) ?? team;
-  const objective = live.data?.objective;
-  const cadence = live.data?.cadence?.everyDays ?? 14;
   const inits = getInitiatives(team.id);
   const counts = {
     active: inits.filter((i) => i.status === "active").length,
@@ -1156,39 +1188,41 @@ function SeguimientoPanel({ team, isFacil, onOpenPulse, onInvite, onGoTab }: { t
   const shown = inits.filter((i) => i.status === filter);
   const lowSafety = team.psychSafety > 0 && team.psychSafety < 70;
   // Recordatorios derivados (sin cron): lo accionable que ya cumplió su fecha.
-  const today = Date.now();
-  const past = (iso?: string) => !!iso && new Date(iso).getTime() <= today;
+  const past = (iso?: string) => !!iso && new Date(iso).getTime() <= now;
   const reminders: { icon: string; color: string; text: string; cta: string; init: Initiative }[] = [
     ...inits.filter((i) => i.data?.consolidate?.pending && past(i.data.consolidate.due)).map((i) => ({ icon: "ClipboardCheck", color: "var(--st-follow)", text: `Consolidación de “${i.title}” lista para verificar`, cta: "Hacer el check", init: i })),
-    ...inits.filter((i) => i.status === "paused" && past(i.data?.learn?.pauseReviewAt)).map((i) => ({ icon: "PlayCircle", color: "var(--warning)", text: `“${i.title}” quedó pausada para revisar`, cta: "Ver variable", init: i })),
+    ...inits.filter((i) => i.status === "paused" && past(i.data?.learn?.pauseReviewAt)).map((i) => ({ icon: "PlayCircle", color: "var(--warning)", text: `“${i.title}” quedó en pausa para revisar`, cta: "Ver loop", init: i })),
     ...inits.filter((i) => past(i.data?.learn?.letterDate)).map((i) => ({ icon: "Mail", color: "var(--st-learn)", text: `La carta al equipo futuro de “${i.title}” cumplió su fecha`, cta: "Ver carta", init: i })),
   ];
   const FILTERS: { key: Initiative["status"]; label: string }[] = [
     { key: "active", label: "En curso" },
-    { key: "paused", label: "Pausadas" },
-    { key: "done", label: "Cerradas" },
+    { key: "paused", label: "Pausados" },
+    { key: "done", label: "Cerrados" },
   ];
 
   return (
     <div className="team-grid">
-      <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-          <div>
-            <h2 style={{ fontSize: "var(--t-lg)", fontWeight: 800, letterSpacing: "-0.02em" }}>Loops</h2>
-            <p className="muted" style={{ fontSize: "var(--t-sm)", marginTop: 2 }}>Cada loop es una mejora con su objetivo, que recorre el ciclo Analizar → Diseñar → Probar → Aprender.</p>
-          </div>
-          {isFacil && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <TeamExecReport team={team} aiEnabled={planLimits(getOrg(team.orgId)?.plan).ai} />
-              <Button icon="Plus" onClick={newInitiative}>Crear loop</Button>
+      <div style={{ display: "flex", flexDirection: "column", gap: 22, minWidth: 0 }}>
+        {isFacil && liveSession && (
+          <Card pad={14} style={{ border: "1px solid color-mix(in srgb, var(--green) 45%, var(--line))", background: "color-mix(in srgb, var(--green) 7%, var(--card))" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <span style={{ width: 32, height: 32, borderRadius: "var(--r-md)", background: "var(--green-soft)", color: "var(--green)", display: "grid", placeItems: "center", flex: "none" }}><Icon name="Radio" size={16} /></span>
+              <div style={{ flex: 1, minWidth: 160 }}>
+                <div style={{ fontWeight: 700, fontSize: "var(--t-sm)" }}>Hay una sesión abierta{liveName ? ` · ${liveName}` : ""}</div>
+                <div className="muted" style={{ fontSize: "var(--t-xs)" }}>
+                  {liveSession.joinCode && <>Código para sumarse: <b className="num" style={{ color: "var(--ink-0)", letterSpacing: ".08em" }}>{liveSession.joinCode}</b> · </>}
+                  Retomala o cerrala desde la sala. Si abrís otra en vivo, esta se cierra.
+                </div>
+              </div>
+              <Button size="sm" icon="ArrowRight" onClick={() => router.push(`/sala/${liveSession.id}`)}>Volver a la sala</Button>
             </div>
-          )}
-        </div>
+          </Card>
+        )}
 
         {isFacil && asyncSession && (() => {
           const until = (asyncSession.result as { asyncUntil?: string }).asyncUntil;
-          const overdue = !!until && new Date(until).getTime() < Date.now();
-          const days = until && !overdue ? Math.max(0, Math.ceil((new Date(until).getTime() - Date.now()) / 86400000)) : null;
+          const overdue = !!until && new Date(until).getTime() < now;
+          const days = until && !overdue ? Math.max(0, Math.ceil((new Date(until).getTime() - now) / 86400000)) : null;
           const col = overdue ? "var(--warning)" : "var(--info)";
           return (
             <Card pad={14} style={{ border: `1px solid color-mix(in srgb, ${col} 40%, var(--line))`, background: `color-mix(in srgb, ${col} 7%, var(--card))` }}>
@@ -1204,9 +1238,82 @@ function SeguimientoPanel({ team, isFacil, onOpenPulse, onInvite, onGoTab }: { t
           );
         })()}
 
-        {isFacil && <NorteSuggestions team={live} onGoTab={onGoTab} />}
+        {isFacil && <SituationCards team={live} lowSafety={lowSafety} />}
 
-        {isFacil && <TeamVoicePanel team={team} />}
+        {isFacil && <SessionFollowUp team={live} inits={inits} onCreateLoop={onLoopFromSession} />}
+
+        <section id="loops" style={{ display: "flex", flexDirection: "column", gap: 14, scrollMarginTop: 24 }}>
+          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <h2 style={{ fontSize: "var(--t-lg)", fontWeight: 800, letterSpacing: "-0.02em" }}>Loops en seguimiento</h2>
+              <p className="muted" style={{ fontSize: "var(--t-sm)", marginTop: 2, maxWidth: 620 }}>Lo que vale sostener en el tiempo se convierte en un loop: una mejora con su señal, que recorre Analizar → Diseñar → Probar → Aprender.</p>
+            </div>
+            {isFacil && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                {(inits.length > 0 || live.sessions.length > 0) && <TeamExecReport team={team} aiEnabled={planLimits(getOrg(team.orgId)?.plan).ai} />}
+                <Button variant="secondary" icon="Plus" onClick={newInitiative}>Crear loop</Button>
+              </div>
+            )}
+          </div>
+
+          {inits.length > 0 && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {FILTERS.map((f) => {
+                const on = filter === f.key;
+                const c = counts[f.key];
+                return (
+                  <button key={f.key} onClick={() => setFilter(f.key)}
+                    style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "7px 13px", borderRadius: "var(--r-full)", fontSize: "var(--t-sm)", fontWeight: 600, background: on ? "var(--green-soft)" : "var(--card)", color: on ? "var(--green)" : "var(--ink-2)", border: `1px solid ${on ? "var(--green)" : "var(--line-2)"}`, transition: "all .14s" }}>
+                    {f.label}
+                    <span className="num" style={{ background: on ? "var(--green)" : "var(--card-2)", color: on ? "#06140d" : "var(--ink-2)", borderRadius: 99, padding: "1px 7px", fontSize: "var(--t-xs)", fontWeight: 700 }}>{c}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {inits.length === 0 ? (
+            <Card pad={0}>
+              <EmptyState icon="RefreshCw" title="Todavía no hay loops">
+                No hace falta empezar por acá. Hagan una sesión y, si sale algo que vale sostener, convertilo en un loop para medir si de verdad mejora.
+              </EmptyState>
+            </Card>
+          ) : shown.length === 0 ? (
+            <Card pad={0}>
+              <EmptyState icon="Inbox" title={`Sin loops ${FILTERS.find((f) => f.key === filter)!.label.toLowerCase()}`}>
+                No hay loops en este estado por ahora.
+              </EmptyState>
+            </Card>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              {(() => {
+                const objs = (live.objectives ?? []).filter((o) => o.status === "active");
+                const groups: { key: string; label: string | null; items: typeof shown }[] = [
+                  ...objs.map((o) => ({ key: o.id, label: o.text, items: shown.filter((i) => i.objectiveId === o.id) })),
+                  { key: "none", label: null, items: shown.filter((i) => !i.objectiveId || !objs.some((o) => o.id === i.objectiveId)) },
+                ].filter((g) => g.items.length > 0);
+                return groups.map((g) => (
+                  <div key={g.key}>
+                    {/* Sin objetivos cargados no tiene sentido rotular todo como "Sin objetivo". */}
+                    {objs.length > 0 && (
+                      <div className="eyebrow" style={{ marginBottom: 8, display: "flex", alignItems: "center", gap: 6, color: g.label ? "var(--green)" : "var(--ink-3)" }}>
+                        <Icon name={g.label ? "Compass" : "CircleDashed"} size={13} /> {g.label ?? "Sin objetivo"}
+                      </div>
+                    )}
+                    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                      {g.items.map((i) => <InitiativeCard key={i.id} team={team} init={i} isFacil={isFacil} onChanged={refresh} onEdit={() => setEditing(i)} />)}
+                    </div>
+                  </div>
+                ));
+              })()}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Columna de seguimiento: lo que no hay que perder de vista entre sesión y sesión. */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
+        {isFacil && <NorteSuggestions team={live} onGoTab={onGoTab} max={2} />}
 
         {reminders.length > 0 && (
           <Card pad={16} style={{ border: "1px solid color-mix(in srgb, var(--st-follow) 35%, var(--line))", background: "color-mix(in srgb, var(--st-follow) 6%, var(--card))" }}>
@@ -1225,57 +1332,10 @@ function SeguimientoPanel({ team, isFacil, onOpenPulse, onInvite, onGoTab }: { t
 
         <TeamCommitments team={team} isFacil={isFacil} />
 
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {FILTERS.map((f) => {
-            const on = filter === f.key;
-            const c = counts[f.key];
-            return (
-              <button key={f.key} onClick={() => setFilter(f.key)}
-                style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "7px 13px", borderRadius: "var(--r-full)", fontSize: "var(--t-sm)", fontWeight: 600, background: on ? "var(--green-soft)" : "var(--card)", color: on ? "var(--green)" : "var(--ink-2)", border: `1px solid ${on ? "var(--green)" : "var(--line-2)"}`, transition: "all .14s" }}>
-                {f.label}
-                <span className="num" style={{ background: on ? "var(--green)" : "var(--card-2)", color: on ? "#06140d" : "var(--ink-2)", borderRadius: 99, padding: "1px 7px", fontSize: "var(--t-xs)", fontWeight: 700 }}>{c}</span>
-              </button>
-            );
-          })}
-        </div>
+        {isFacil && <TeamVoicePanel team={team} />}
 
-        {inits.length === 0 ? (
-          <Card pad={0}>
-            <EmptyState icon="Target" title="Todavía no hay iniciativas"
-              action={isFacil ? <Button icon="Plus" onClick={newInitiative}>Crear la primera</Button> : undefined}>
-              Una iniciativa nace de una sesión de exploración: definís qué quieren mejorar y empieza a recorrer las etapas. Pueden convivir varias en paralelo.
-            </EmptyState>
-          </Card>
-        ) : shown.length === 0 ? (
-          <Card pad={0}>
-            <EmptyState icon="Inbox" title={`Sin iniciativas ${FILTERS.find((f) => f.key === filter)!.label.toLowerCase()}`}>
-              No hay iniciativas en este estado por ahora.
-            </EmptyState>
-          </Card>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-            {(() => {
-              const objs = (live.objectives ?? []).filter((o) => o.status === "active");
-              const groups: { key: string; label: string | null; items: typeof shown }[] = [
-                ...objs.map((o) => ({ key: o.id, label: o.text, items: shown.filter((i) => i.objectiveId === o.id) })),
-                { key: "none", label: null, items: shown.filter((i) => !i.objectiveId || !objs.some((o) => o.id === i.objectiveId)) },
-              ].filter((g) => g.items.length > 0);
-              return groups.map((g) => (
-                <div key={g.key}>
-                  <div className="eyebrow" style={{ marginBottom: 8, display: "flex", alignItems: "center", gap: 6, color: g.label ? "var(--green)" : "var(--ink-3)" }}>
-                    <Icon name={g.label ? "Compass" : "CircleDashed"} size={13} /> {g.label ?? "Sin objetivo"}
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                    {g.items.map((i) => <InitiativeCard key={i.id} team={team} init={i} isFacil={isFacil} onChanged={refresh} onEdit={() => setEditing(i)} />)}
-                  </div>
-                </div>
-              ));
-            })()}
-          </div>
-        )}
+        <ProgressMini team={live} onOpen={onGoTab ? () => onGoTab("progreso") : undefined} />
       </div>
-
-      <TeamSidebar team={team} onGoTab={onGoTab} />
 
       {modal && <InitiativeModal teamId={team.id} onClose={() => setModal(false)} onSaved={refresh} />}
       {editing && <InitiativeModal teamId={team.id} editing={editing} onClose={() => setEditing(null)} onSaved={refresh} />}
@@ -1463,6 +1523,8 @@ export default function TeamPage() {
   const [delBusy, setDelBusy] = useState(false);
   const [contractOpen, setContractOpen] = useState(false);
   const [protocolOpen, setProtocolOpen] = useState(false);
+  // Sesión de la que nace un loop (puente retro → loop).
+  const [loopSeed, setLoopSeed] = useState<SessionLog | null>(null);
   const [celeb, setCeleb] = useState<{ title: string; subtitle?: string; emoji: string } | null>(null);
   const online = usePresence(team?.id ? `presence:team:${team.id}` : undefined, user?.id ? { userId: user.id, name: user.name ?? "Alguien", initials: user.initials, role: user.role } : null);
 
@@ -1505,13 +1567,21 @@ export default function TeamPage() {
   const doDeleteTeam = async () => { setDelBusy(true); const res = await deleteTeam(team.id); setDelBusy(false); if (res.error) { show(res.error, "TriangleAlert"); return; } show("Equipo eliminado", "Trash2"); router.push("/organizaciones"); };
   const lowSafety = team.psychSafety > 0 && team.psychSafety < 70;
 
+  const liveStage = teamLiveStage(team);
+  // Ir a Inicio y llevar la vista a la sección de loops.
+  const goTab = (t: string) => {
+    setTab(t);
+    if (t === "seguimiento") setTimeout(() => document.getElementById("loops")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  };
+
   const TABS = [
-    { key: "seguimiento", label: "Loops", icon: "RefreshCw" },
+    { key: "seguimiento", label: "Inicio", icon: "House" },
     { key: "sesiones", label: "Sesiones", icon: "History" },
     { key: "pulso", label: "Pulso", icon: "Activity" },
     { key: "ritmo", label: "Ritmo", icon: "CalendarClock" },
+    { key: "progreso", label: "Progreso", icon: "Trophy" },
     // "Herramientas" (catálogo de retros suelto) solo para superadmin: el
-    // facilitador trabaja con el flujo guiado, no elige retros a mano.
+    // facilitador entra por "¿Qué necesitan hoy?", no por un catálogo.
     ...(isSuper ? [{ key: "exploracion", label: "Herramientas", icon: "Wrench" }] : []),
   ];
 
@@ -1564,11 +1634,11 @@ export default function TeamPage() {
         <div style={{ minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "var(--t-2xl)", fontWeight: 800, letterSpacing: "-0.02em" }}>{team.name}</h1>
-            <StageBadge stage={teamLiveStage(team) ?? "queue"} />
-            <span title={`${g.xp} XP · ${g.pct}% al próximo nivel`} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--t-xs)", fontWeight: 700, color: "var(--green)", background: "var(--green-soft)", border: "1px solid color-mix(in srgb, var(--green) 30%, transparent)", padding: "4px 11px", borderRadius: "var(--r-full)" }}>
+            {liveStage && <StageBadge stage={liveStage} />}
+            <button onClick={() => setTab("progreso")} title={`${g.xp} XP · ${g.pct}% al próximo nivel · ver progreso`} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--t-xs)", fontWeight: 700, color: "var(--green)", background: "var(--green-soft)", border: "1px solid color-mix(in srgb, var(--green) 30%, transparent)", padding: "4px 11px", borderRadius: "var(--r-full)" }}>
               <Icon name="Trophy" size={13} /> {g.level.name}
               {g.streak > 0 && <span style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "var(--warning)" }}><Icon name="Flame" size={12} /> {g.streak}</span>}
-            </span>
+            </button>
           </div>
           <p className="muted" style={{ marginTop: 6, maxWidth: 560, display: "flex", alignItems: "center", gap: 8 }}>
             <Icon name="Quote" size={15} /> {team.purpose}
@@ -1593,7 +1663,7 @@ export default function TeamPage() {
             {[
               { label: "Fundaciones", icon: "Landmark", onClick: () => router.push(`/equipos/${team.id}/fundaciones`) },
               { label: "Desafíos", icon: "Flag", onClick: () => router.push(`/equipos/${team.id}/desafios`) },
-              { label: "Loops", icon: "RefreshCw", onClick: () => setTab("seguimiento") },
+              { label: "Loops", icon: "RefreshCw", onClick: () => goTab("seguimiento") },
               { label: "Memoria", icon: "Library", onClick: () => router.push(`/equipos/${team.id}/biblioteca`) },
             ].map((s, i, arr) => (
               <div key={s.label} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -1605,11 +1675,14 @@ export default function TeamPage() {
             ))}
           </div>
           {/* Acciones secundarias */}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Button size="sm" variant="secondary" icon="Handshake" onClick={() => setContractOpen(true)}>Contrato</Button>
-            <Button size="sm" variant="secondary" icon="FileBarChart" onClick={() => router.push(`/reporte/${team.id}`)}>Reporte</Button>
-            <Button size="sm" icon="Users" onClick={() => setMembersOpen(true)}>Integrantes</Button>
-            {isFacil && <Button size="sm" variant="ghost" icon="Trash2" onClick={() => setDelOpen(true)} style={{ color: "var(--risk)" }}>Eliminar</Button>}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <Button size="sm" variant="secondary" icon="Users" onClick={() => setMembersOpen(true)}>Integrantes</Button>
+            {isFacil && <Button size="sm" variant="secondary" icon="Sprout" onClick={() => router.push(`/equipos/${team.id}/personas`)}>Desarrollo</Button>}
+            <TeamMenu items={[
+              { label: "Contrato del equipo", icon: "Handshake", onClick: () => setContractOpen(true) },
+              { label: "Reporte", icon: "FileBarChart", onClick: () => router.push(`/reporte/${team.id}`) },
+              ...(isFacil ? [{ label: "Eliminar equipo", icon: "Trash2", onClick: () => setDelOpen(true), danger: true }] : []),
+            ]} />
           </div>
         </div>
       </div>
@@ -1623,10 +1696,9 @@ export default function TeamPage() {
         </div>
       )}
 
-      <PrimerosPasos team={team} isFacil={isFacil} onInvite={() => setInviteOpen(true)} onGoTab={setTab} />
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
-        <div style={{ flex: 1, minWidth: 0 }}><Tabs tabs={TABS} active={tab} onChange={setTab} /></div>
-        {isFacil && <Button size="sm" variant="secondary" icon="Users" onClick={() => router.push(`/equipos/${team.id}/personas`)}>Desarrollo</Button>}
+      <PrimerosPasos team={team} isFacil={isFacil} onInvite={() => setInviteOpen(true)} onGoTab={goTab} />
+      <div style={{ marginBottom: 20 }}>
+        <Tabs tabs={TABS} active={tab} onChange={setTab} />
       </div>
 
       {tab === "exploracion" && isSuper && (
@@ -1638,15 +1710,25 @@ export default function TeamPage() {
         </div>
       )}
 
-      {tab === "seguimiento" && <SeguimientoPanel team={team} isFacil={isFacil} onOpenPulse={() => setTab("pulso")} onInvite={() => setInviteOpen(true)} onGoTab={setTab} />}
+      {tab === "seguimiento" && <SeguimientoPanel team={team} isFacil={isFacil} onGoTab={goTab} onLoopFromSession={setLoopSeed} />}
+
+      {tab === "progreso" && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: 24, alignItems: "start" }}>
+          <TeamProgressPanel team={getTeam(team.id) ?? team} onGoTab={goTab} />
+          <MaturityPanel team={getTeam(team.id) ?? team} />
+        </div>
+      )}
 
       {tab === "pulso" && <PulseDetail team={team} isFacil={isFacil} />}
 
       {tab === "sesiones" && (
-        team.sessions.length ? <SessionsLog team={team} /> : (
+        team.sessions.length ? <SessionsLog team={team} onCreateLoop={isFacil ? setLoopSeed : undefined} /> : (
           <Card>
-            <EmptyState icon="History" title="Sin sesiones aún">
-              Las sesiones se hacen dentro de cada loop. Abrí un loop en <b style={{ color: "var(--ink-1)" }}>Loops</b> y arrancá una sesión desde ahí; acá vas a ver el registro de todas.
+            <EmptyState icon="History" title="Sin sesiones aún"
+              action={isFacil ? <Button icon="Play" onClick={() => setTab("seguimiento")}>Elegir una sesión</Button> : undefined}>
+              {isFacil
+                ? <>Elegí en <b style={{ color: "var(--ink-1)" }}>Inicio</b> qué necesita hoy el equipo y abrí la sesión; acá vas a ver el registro de todas.</>
+                : "Cuando el equipo haga su primera sesión, acá va a quedar el registro."}
             </EmptyState>
           </Card>
         )
@@ -1657,12 +1739,13 @@ export default function TeamPage() {
       {inviteOpen && <InviteMemberModal team={team} onClose={() => setInviteOpen(false)} />}
       {membersOpen && <MembersModal team={team} isFacil={isFacil} onInvite={() => { setMembersOpen(false); setInviteOpen(true); }} onClose={() => setMembersOpen(false)} />}
       {contractOpen && <ContractModal team={team} onClose={() => setContractOpen(false)} />}
+      {loopSeed && <InitiativeModal teamId={team.id} initial={loopSeedFromSession(loopSeed)} onClose={() => setLoopSeed(null)} onSaved={() => { setTeamNonce((n) => n + 1); show("Loop creado", "Check"); goTab("seguimiento"); }} />}
       {delOpen && (
         <div onClick={() => setDelOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(7,11,22,0.7)", backdropFilter: "blur(6px)", display: "grid", placeItems: "center", padding: 20 }}>
           <div onClick={(e) => e.stopPropagation()} style={{ width: "min(440px,100%)", background: "var(--bg-2)", border: "1px solid var(--line-2)", borderRadius: "var(--r-lg)", padding: 26, textAlign: "center", animation: "pop-in .25s var(--spring)" }}>
             <div style={{ width: 52, height: 52, borderRadius: "var(--r-lg)", background: "var(--risk-bg)", color: "var(--risk)", display: "grid", placeItems: "center", margin: "0 auto 14px" }}><Icon name="Trash2" size={26} /></div>
             <h3 style={{ fontSize: "var(--t-lg)", fontWeight: 800 }}>Eliminar “{team.name}”</h3>
-            <p className="muted" style={{ fontSize: "var(--t-sm)", marginTop: 8, lineHeight: 1.55 }}>Se borran <b style={{ color: "var(--ink-0)" }}>todas sus iniciativas, sesiones, pulso e integrantes</b>. Esta acción no se puede deshacer.</p>
+            <p className="muted" style={{ fontSize: "var(--t-sm)", marginTop: 8, lineHeight: 1.55 }}>Se borran <b style={{ color: "var(--ink-0)" }}>todos sus loops, sesiones, pulso e integrantes</b>. Esta acción no se puede deshacer.</p>
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 20 }}>
               <Button full size="lg" icon="Trash2" disabled={delBusy} onClick={doDeleteTeam} style={{ background: "var(--risk)", color: "#fff" }}>{delBusy ? "Eliminando…" : "Sí, eliminar el equipo"}</Button>
               <Button full variant="ghost" onClick={() => setDelOpen(false)}>Cancelar</Button>

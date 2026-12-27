@@ -490,7 +490,7 @@ export default function SalaPage() {
   const exit = () => {
     if (isFacil && session.status === "live") {
       // Un click accidental en la X no debería matar la sesión de todo el equipo.
-      if (!window.confirm("¿Cerrar la sesión para todo el equipo? Lo que no se guardó en la iniciativa se pierde.")) return;
+      if (!window.confirm("¿Cerrar la sesión para todo el equipo? Lo que no se guardó en el loop se pierde.")) return;
       closeSession(sessionId);
     }
     leave();
@@ -925,7 +925,7 @@ export default function SalaPage() {
         </div>
       );
     } else {
-      sub = "¡Contrato firmado! Ya pueden arrancar con su primera iniciativa.";
+      sub = "¡Contrato firmado! Ya pueden arrancar con su primer loop.";
       content = <ContractView />;
       controls = isFacil ? <Button full size="lg" icon="ArrowLeft" onClick={exit}>Volver al equipo</Button> : null;
     }
@@ -1915,7 +1915,7 @@ export default function SalaPage() {
               </div>
             );
           })}
-          <p className="muted" style={{ fontSize: "var(--t-xs)", textAlign: "center" }}>Al confirmar, cada variable se crea como iniciativa del equipo: la primera activa, el resto pausadas en cola.</p>
+          <p className="muted" style={{ fontSize: "var(--t-xs)", textAlign: "center" }}>Al confirmar, cada variable se crea como loop del equipo: la primera activa, el resto pausadas en cola.</p>
         </div>
       );
       controls = isFacil
@@ -2522,7 +2522,7 @@ export default function SalaPage() {
                     <input defaultValue={(session.result.cvWho as string) ?? ""} onBlur={(e) => patchResult({ cvWho: e.target.value })} placeholder="Responsable" style={{ flex: 1, minWidth: 140, background: "var(--card)", border: "1px solid var(--line-2)", borderRadius: "var(--r-sm)", color: "var(--ink-0)", padding: "9px 11px", fontSize: "var(--t-sm)", outline: "none" }} />
                     <input type="date" defaultValue={(session.result.cvWhen as string) ?? ""} onBlur={(e) => patchResult({ cvWhen: e.target.value })} style={{ flex: 1, minWidth: 140, background: "var(--card)", border: "1px solid var(--line-2)", borderRadius: "var(--r-sm)", color: "var(--ink-0)", padding: "9px 11px", fontSize: "var(--t-sm)", outline: "none" }} />
                   </div>
-                  <p className="muted" style={{ fontSize: "var(--t-xs)" }}>Queda como tarea pendiente en la iniciativa. Mientras tanto, trabajamos con las percepciones reveladas abajo.</p>
+                  <p className="muted" style={{ fontSize: "var(--t-xs)" }}>Queda como tarea pendiente en el loop. Mientras tanto, trabajamos con las percepciones reveladas abajo.</p>
                 </div>
               ) : <p className="muted" style={{ fontSize: "var(--t-sm)" }}>El facilitador define cómo conseguir feedback real. Mientras, miren las percepciones.</p>}
               <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--line)" }}>{MultiReveal(CV_COLS)}</div>
@@ -5639,7 +5639,7 @@ export default function SalaPage() {
     let content: React.ReactNode = null, controls: React.ReactNode = null, sub = "", wide = false;
     if (causes.length === 0) {
       sub = "Foco necesita las causas que salen de Exploración.";
-      content = <Card pad={24} style={{ textAlign: "center" }}><p className="muted" style={{ fontSize: "var(--t-sm)", lineHeight: 1.55 }}>Esta iniciativa todavía no tiene causas cargadas. Primero hacé la sesión de <b style={{ color: "var(--ink-0)" }}>Exploración</b> con el equipo (termina con la lluvia de causas) y volvé a Foco.</p></Card>;
+      content = <Card pad={24} style={{ textAlign: "center" }}><p className="muted" style={{ fontSize: "var(--t-sm)", lineHeight: 1.55 }}>Este loop todavía no tiene causas cargadas. Primero hacé la sesión de <b style={{ color: "var(--ink-0)" }}>Exploración</b> con el equipo (termina con la lluvia de causas) y volvé a Foco.</p></Card>;
       controls = isFacil ? <Button full size="lg" icon="ArrowLeft" onClick={exit}>Volver</Button> : null;
     } else if (step === "matrix") {
       wide = true;
@@ -5680,7 +5680,7 @@ export default function SalaPage() {
           : <p className="muted" style={{ textAlign: "center", fontSize: "var(--t-sm)" }}>El facilitador elige la causa y cierra Foco.</p>;
       }
     } else {
-      sub = "Foco cerrado. La iniciativa pasa a Ideación.";
+      sub = "Foco cerrado. El loop pasa a Ideación.";
       content = <Card pad={24} style={{ textAlign: "center" }}>{chosen ? <Pill color="var(--st-focus)" bg="color-mix(in srgb, var(--st-focus) 14%, transparent)" icon="Crosshair">{chosen.text}</Pill> : <span className="muted">—</span>}</Card>;
       controls = isFacil ? <Button full size="lg" icon="ArrowLeft" onClick={exit}>Volver</Button> : null;
     }
@@ -7574,7 +7574,7 @@ export default function SalaPage() {
         ? (lShown ? <Button full size="lg" iconRight="ArrowRight" disabled={busy} onClick={fNext}>Siguiente: decisión</Button> : <Button full size="lg" icon="Eye" disabled={busy} onClick={() => setResult(sessionId, { lvoteShown: true })}>Mostrar votación ({lVoters}/{totalInRoom})</Button>)
         : <p className="muted" style={{ textAlign: "center", fontSize: "var(--t-sm)" }}>Repartí tus {DOTS_PER} puntos. El facilitador muestra el resultado.</p>;
     } else if (step === "decision") {
-      sub = learnBets.length > 1 ? "¿Cómo sigue cada apuesta? Cada una puede implementarse, iterar o soltarse." : "¿Cómo sigue esta iniciativa?";
+      sub = learnBets.length > 1 ? "¿Cómo sigue cada apuesta? Cada una puede implementarse, iterar o soltarse." : "¿Cómo sigue este loop?";
       content = (
         <>
           {/* la bifurcación: tres caminos posibles */}
@@ -7589,7 +7589,7 @@ export default function SalaPage() {
       );
       controls = isFacil ? <Button full size="lg" iconRight="ArrowRight" disabled={busy || decisions.filter(Boolean).length < learnBets.length} onClick={fNext}>Revisar y cerrar</Button> : <p className="muted" style={{ textAlign: "center", fontSize: "var(--t-sm)" }}>El facilitador define la decisión con el equipo.</p>;
     } else {
-      sub = decisions.includes("iterate") ? "Al cerrar, la iniciativa vuelve a Ideación." : "Al cerrar, la iniciativa queda cerrada.";
+      sub = decisions.includes("iterate") ? "Al cerrar, el loop vuelve a Ideación." : "Al cerrar, el loop queda cerrado.";
       // Celebración + racha: cuántas mejoras seguidas del equipo funcionaron.
       const won = results.length > 0 && results.every((r) => r === "yes");
       const partial = !won && results.some((r) => r === "yes" || r === "partial");
@@ -8024,7 +8024,7 @@ export default function SalaPage() {
           </div>
         ) : null; })()}
         {RankedMap}
-        {session.type === "explore" && ranked.length > 1 && <p className="muted" style={{ fontSize: "var(--t-xs)", marginTop: 12, display: "flex", alignItems: "center", gap: 6 }}><Icon name="Pause" size={13} /> Las {ranked.length - 1} tensiones no priorizadas quedan como iniciativas <b style={{ color: "var(--warning)" }}>pausadas</b> del equipo.</p>}
+        {session.type === "explore" && ranked.length > 1 && <p className="muted" style={{ fontSize: "var(--t-xs)", marginTop: 12, display: "flex", alignItems: "center", gap: 6 }}><Icon name="Pause" size={13} /> Las {ranked.length - 1} tensiones no priorizadas quedan como loops <b style={{ color: "var(--warning)" }}>pausados</b> del equipo.</p>}
       </>
     );
     controls = isFacil ? <Button full size="lg" icon="Check" disabled={busy} onClick={finish}>{busy ? "Guardando…" : "Cerrar y guardar sesión"}</Button> : <p className="muted" style={{ textAlign: "center", fontSize: "var(--t-sm)" }}>El facilitador cierra y guarda la sesión.</p>;

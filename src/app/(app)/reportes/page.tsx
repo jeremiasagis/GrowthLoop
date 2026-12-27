@@ -15,7 +15,7 @@ export default function ReportesPage() {
     <div className="screen-pad">
       <div style={{ marginBottom: 22 }}>
         <h1 style={{ fontSize: "var(--t-2xl)", fontWeight: 800, letterSpacing: "-0.02em" }}>Reportes</h1>
-        <p className="muted" style={{ marginTop: 4, maxWidth: 600 }}>Generá el reporte de avance de un equipo: pulso, iniciativas y sesiones. Listo para exportar a PDF y compartir con el sponsor.</p>
+        <p className="muted" style={{ marginTop: 4, maxWidth: 600 }}>Generá el reporte de avance de un equipo: pulso, loops y sesiones. Listo para exportar a PDF y compartir con el sponsor.</p>
       </div>
 
       {teams.length === 0 ? (
@@ -34,7 +34,7 @@ export default function ReportesPage() {
                 <StageBadge stage={teamLiveStage(t) ?? "queue"} size="sm" />
               </div>
               <div style={{ display: "flex", gap: 14, fontSize: "var(--t-xs)" }} className="muted">
-                <span>{(t.initiatives ?? []).length} iniciativas</span>
+                <span>{(t.initiatives ?? []).length} loops</span>
                 <span>{t.sessions.length} sesiones</span>
               </div>
               <Button variant="secondary" icon="FileDown" full style={{ marginTop: "auto" }} onClick={() => router.push(`/reporte/${t.id}`)}>Ver reporte</Button>

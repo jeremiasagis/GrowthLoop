@@ -22,6 +22,7 @@ import { OnlinePresence } from "@/components/OnlinePresence";
 import { usePresence } from "@/lib/presence";
 import { myCommitments } from "@/lib/member/commitments";
 import { teamProgress } from "@/lib/gamification";
+import { retroById } from "@/lib/retros/registry";
 
 export default function MemberHome() {
   const router = useRouter();
@@ -31,6 +32,8 @@ export default function MemberHome() {
   const team = getMemberTeam(teamId);
   const firstName = (user?.name ?? "").split(" ")[0] || "miembro";
   const [live, setLive] = useState<LiveSession | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [now] = useState(() => Date.now());
   const [openReviews, setOpenReviews] = useState<TalentReview[]>([]);
   const [, setTick] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
@@ -40,7 +43,7 @@ export default function MemberHome() {
   useEffect(() => {
     if (!team?.id) return; const tid = team.id;
     let active = true;
-    const load = async () => { const s = await getMyOpenSession(); if (active) setLive(s); };
+    const load = async () => { const s = await getMyOpenSession(); if (active) { setLive(s); setChecked(true); } };
     load();
     (async () => { const rs = (await getReviewsForTeam(tid)).filter((r) => r.status === "open"); if (active) setOpenReviews(rs); })();
     const unsub = subscribeTeamSessions(tid, load);
@@ -76,7 +79,11 @@ export default function MemberHome() {
 
   const asyncOpen = live && (live.result as { async?: boolean } | undefined)?.async;
   const asyncUntil = asyncOpen ? (live!.result as { asyncUntil?: string }).asyncUntil : undefined;
-  const asyncDays = asyncUntil ? Math.max(0, Math.ceil((new Date(asyncUntil).getTime() - Date.now()) / 86400000)) : null;
+  const asyncDays = asyncUntil ? Math.max(0, Math.ceil((new Date(asyncUntil).getTime() - now) / 86400000)) : null;
+  const liveRetro = live ? retroById(live.retro)?.name : undefined;
+  const liveStage = teamLiveStage(team);
+  // "Estás al día": sólo cuando ya consultamos y de verdad no hay nada del lado del miembro.
+  const nothingPending = checked && !live && openReviews.length === 0 && myCommits.length === 0;
 
   return (
     <div className="screen-pad" style={{ position: "relative" }}>
@@ -104,7 +111,7 @@ export default function MemberHome() {
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <span style={{ width: 34, height: 34, borderRadius: "var(--r-md)", background: "color-mix(in srgb, var(--info) 16%, transparent)", color: "var(--info)", display: "grid", placeItems: "center", flex: "none" }}><Icon name="Clock" size={17} /></span>
                 <div style={{ flex: 1, minWidth: 160 }}>
-                  <div style={{ fontWeight: 800, fontSize: "var(--t-sm)" }}>Hay un aporte pendiente</div>
+                  <div style={{ fontWeight: 800, fontSize: "var(--t-sm)" }}>Hay un aporte pendiente{liveRetro ? ` · ${liveRetro}` : ""}</div>
                   <div className="muted" style={{ fontSize: "var(--t-xs)" }}>Sumá tu mirada cuando puedas{asyncDays != null ? `, cierra en ${asyncDays} ${asyncDays === 1 ? "día" : "días"}` : ""}.</div>
                 </div>
                 <Button variant="secondary" iconRight="ArrowRight" onClick={() => router.push(`/sala/${live!.id}`)}>Sumar</Button>
@@ -114,7 +121,10 @@ export default function MemberHome() {
             <Card glow pad={16} className="gl-live-border" style={{ background: "linear-gradient(180deg, rgba(0,232,122,0.12), var(--card))", borderColor: "color-mix(in srgb, var(--green) 45%, transparent)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <span style={{ width: 10, height: 10, borderRadius: 99, background: "var(--green)", boxShadow: "0 0 8px var(--green)", animation: "glow-pulse 1.2s infinite" }} />
-                <div style={{ flex: 1, minWidth: 160 }}><span style={{ fontWeight: 800, fontSize: "var(--t-sm)" }}>Sesión en vivo ahora</span></div>
+                <div style={{ flex: 1, minWidth: 160 }}>
+                  <div style={{ fontWeight: 800, fontSize: "var(--t-sm)" }}>Tu equipo está en sesión ahora{liveRetro ? ` · ${liveRetro}` : ""}</div>
+                  <div className="muted" style={{ fontSize: "var(--t-xs)" }}>Entrás directo desde acá, sin código.</div>
+                </div>
                 <Button iconRight="ArrowRight" onClick={() => router.push(`/sala/${live.id}`)}>Unirse</Button>
               </div>
             </Card>
@@ -133,11 +143,19 @@ export default function MemberHome() {
             </Card>
           ))}
 
-          <Card pad={16}>
-            <div className="eyebrow" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: myCommits.length ? 10 : 0 }}><Icon name="ListChecks" size={13} /> Mis compromisos</div>
-            {myCommits.length === 0
-              ? <p className="muted" style={{ fontSize: "var(--t-sm)", fontStyle: "italic" }}>No tenés compromisos asignados ahora mismo.</p>
-              : <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+          {nothingPending && (
+            <Card pad={16} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <span style={{ width: 36, height: 36, borderRadius: "var(--r-md)", background: "var(--green-soft)", color: "var(--green)", display: "grid", placeItems: "center", flex: "none" }}><Icon name="Check" size={18} /></span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: "var(--t-sm)" }}>Estás al día</div>
+                <div className="muted" style={{ fontSize: "var(--t-xs)" }}>No hay nada pendiente de tu lado. Cuando se abra una sesión o te toque un compromiso, aparece acá.</div>
+              </div>
+            </Card>
+          )}
+
+          {myCommits.length > 0 && <Card pad={16}>
+            <div className="eyebrow" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}><Icon name="ListChecks" size={13} /> Mis compromisos</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
                   {myCommits.map((c, i) => {
                     const done = c.status === "done";
                     const key = `${c.initId}:${c.text}`;
@@ -150,8 +168,28 @@ export default function MemberHome() {
                       </div>
                     );
                   })}
-                </div>}
-          </Card>
+                </div>
+          </Card>}
+        </div>
+      </div>
+
+      {/* ── MI VOZ + BANCO DE IDEAS ── */}
+      <div style={{ marginBottom: 22 }}>
+        <SectionTitle icon="Megaphone" sub="Lo que ves desde tu lugar alimenta la mejora">Mi voz y las ideas del equipo</SectionTitle>
+        <div style={{ marginTop: 10 }}>
+          <MemberVoice teamId={team.id} onSubmitted={(k) => { if (k === "idea") setIdeaKey((n) => n + 1); }} />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <div className="eyebrow" style={{ marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}><Icon name="Lightbulb" size={13} style={{ color: "var(--st-proof)" }} /> Banco de ideas del equipo</div>
+          <IdeaBoard teamId={team.id} refreshKey={ideaKey} />
+        </div>
+      </div>
+
+      {/* ── RECONOCIMIENTO ── */}
+      <div style={{ marginBottom: 22 }}>
+        <SectionTitle icon="Award" sub="Lo que el equipo valora de cada uno">Reconocimiento</SectionTitle>
+        <div style={{ marginTop: 10 }}>
+          <KudosWall teamId={team.id} members={team.members} facilitator={team.facilitator} currentUserId={user?.id} />
         </div>
       </div>
 
@@ -188,7 +226,7 @@ export default function MemberHome() {
           </Card>
           <Card pad={16}>
             <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", justifyContent: "space-between" }}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><StageBadge stage={teamLiveStage(team) ?? "queue"} size="sm" /></span>
+              {liveStage && <StageBadge stage={liveStage} size="sm" />}
               <span style={{ fontSize: "var(--t-sm)" }}><Icon name="Gauge" size={14} style={{ color: "var(--green)" }} /> Madurez: <b style={{ color: "var(--green)" }}>{maturity.overallLabel}</b></span>
               <span className="muted" style={{ fontSize: "var(--t-sm)" }}><b className="num" style={{ color: "var(--ink-0)" }}>{team.sessions.length}</b> sesiones</span>
             </div>
@@ -254,25 +292,6 @@ export default function MemberHome() {
         </button>
       </div>
 
-      {/* ── RECONOCIMIENTO ── */}
-      <div style={{ marginTop: 22 }}>
-        <SectionTitle icon="Award" sub="Lo que el equipo valora de cada uno">Reconocimiento</SectionTitle>
-        <div style={{ marginTop: 10 }}>
-          <KudosWall teamId={team.id} members={team.members} facilitator={team.facilitator} currentUserId={user?.id} />
-        </div>
-      </div>
-
-      {/* ── MI VOZ + BANCO DE IDEAS ── */}
-      <div style={{ marginTop: 22 }}>
-        <SectionTitle icon="Megaphone" sub="Lo que ves desde tu lugar alimenta la mejora">Mi voz y las ideas del equipo</SectionTitle>
-        <div style={{ marginTop: 10 }}>
-          <MemberVoice teamId={team.id} onSubmitted={(k) => { if (k === "idea") setIdeaKey((n) => n + 1); }} />
-        </div>
-        <div style={{ marginTop: 14 }}>
-          <div className="eyebrow" style={{ marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}><Icon name="Lightbulb" size={13} style={{ color: "var(--st-proof)" }} /> Banco de ideas del equipo</div>
-          <IdeaBoard teamId={team.id} refreshKey={ideaKey} />
-        </div>
-      </div>
       </div>
     </div>
   );

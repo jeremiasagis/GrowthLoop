@@ -56,12 +56,12 @@ export default function MemberIniciativas() {
   const inits = team.initiatives ?? [];
   const counts = { active: inits.filter((i) => i.status === "active").length, paused: inits.filter((i) => i.status === "paused").length, done: inits.filter((i) => i.status === "done").length };
   const shown = inits.filter((i) => i.status === filter);
-  const FILTERS: { key: Initiative["status"]; label: string }[] = [{ key: "active", label: "En curso" }, { key: "paused", label: "Pausadas" }, { key: "done", label: "Cerradas" }];
+  const FILTERS: { key: Initiative["status"]; label: string }[] = [{ key: "active", label: "En curso" }, { key: "paused", label: "Pausados" }, { key: "done", label: "Cerrados" }];
 
   return (
     <div className="screen-pad" style={{ maxWidth: 800 }}>
-      <h1 style={{ fontSize: "var(--t-2xl)", fontWeight: 800, letterSpacing: "-0.02em" }}>Iniciativas</h1>
-      <p className="muted" style={{ marginTop: 4, marginBottom: 16 }}>En lo que el equipo está trabajando para mejorar.</p>
+      <h1 style={{ fontSize: "var(--t-2xl)", fontWeight: 800, letterSpacing: "-0.02em" }}>Loops</h1>
+      <p className="muted" style={{ marginTop: 4, marginBottom: 16 }}>Las mejoras que el equipo decidió sostener, cada una con su señal para ver si de verdad cambia.</p>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
         {FILTERS.map((f) => { const on = filter === f.key; return (
@@ -72,9 +72,9 @@ export default function MemberIniciativas() {
       </div>
 
       {inits.length === 0 ? (
-        <Card pad={20}><p className="muted" style={{ fontSize: "var(--t-sm)", textAlign: "center" }}>Todavía no hay iniciativas. Aparecen cuando el facilitador arranca una.</p></Card>
+        <Card pad={20}><p className="muted" style={{ fontSize: "var(--t-sm)", textAlign: "center" }}>Todavía no hay loops. Aparecen cuando, después de una sesión, el equipo decide sostener una mejora en el tiempo.</p></Card>
       ) : shown.length === 0 ? (
-        <Card pad={20}><p className="muted" style={{ fontSize: "var(--t-sm)", textAlign: "center" }}>No hay iniciativas en este estado.</p></Card>
+        <Card pad={20}><p className="muted" style={{ fontSize: "var(--t-sm)", textAlign: "center" }}>No hay loops en este estado.</p></Card>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {shown.map((i) => { const isLiveHere = live && live.initiativeId === i.id; return (

@@ -22,7 +22,7 @@ function CoachOnboarding({ teams, go }: { teams: Team[]; go: (href: string) => v
     { done: teams.length > 0, label: "Creá tu primer equipo", desc: "Tu espacio de trabajo con sus integrantes.", cta: "Crear equipo", to: "/equipos/nuevo" },
     { done: teams.some((t) => !!t.data?.contract), label: "Hagan la Sesión Fundacional", desc: "El acuerdo de cómo van a trabajar juntos.", cta: "Ir al equipo", to: teamPath },
     { done: teams.some((t) => !!(t.data as { explorationClosedAt?: string } | undefined)?.explorationClosedAt), label: "Exploren: ¿dónde estamos?", desc: "El diagnóstico que abre el primer ciclo.", cta: "Ir al equipo", to: teamPath },
-    { done: teams.some((t) => (t.initiatives?.length ?? 0) > 0), label: "Arranquen su primera iniciativa", desc: "Lo que el equipo va a mejorar.", cta: "Ir al equipo", to: teamPath },
+    { done: teams.some((t) => (t.initiatives?.length ?? 0) > 0), label: "Arranquen su primer loop", desc: "Lo que el equipo va a mejorar.", cta: "Ir al equipo", to: teamPath },
   ];
   const doneCount = steps.filter((s) => s.done).length;
   if (dismissed || doneCount === steps.length) return null;
@@ -89,9 +89,9 @@ function TeamCard({ team, go }: { team: Team; go: (href: string) => void }) {
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: "var(--card-2)", borderRadius: "var(--r-md)", border: "1px solid var(--line)" }}>
         <span style={{ color: focusInit ? st.color : "var(--ink-3)", display: "inline-flex" }}><Icon name="Target" size={16} /></span>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div className="muted" style={{ fontSize: "var(--t-xs)" }}>Iniciativa activa</div>
+          <div className="muted" style={{ fontSize: "var(--t-xs)" }}>Loop activo</div>
           <div style={{ fontSize: "var(--t-sm)", fontWeight: 600, color: focusInit ? "var(--ink-0)" : "var(--ink-3)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            {focusInit?.title ?? "Sin iniciativas todavía"}
+            {focusInit?.title ?? "Sin loops todavía"}
           </div>
         </div>
         {activeInits.length > 0 && (
@@ -183,7 +183,7 @@ export default function DashboardPage() {
     if (t.psychSafety > 0 && t.psychSafety < 70)
       alerts.push({ type: "warning", icon: "HeartPulse", text: "Confianza baja en el equipo", team: t.name, sub: `confianza ${to5(t.psychSafety).toFixed(1)}/5`, teamId: t.id });
     const paused = (t.initiatives ?? []).filter((i) => i.status === "paused").length;
-    if (paused) alerts.push({ type: "info", icon: "CirclePause", text: `${paused} ${paused === 1 ? "iniciativa en pausa" : "iniciativas en pausa"}`, team: t.name, sub: "para retomar", teamId: t.id });
+    if (paused) alerts.push({ type: "info", icon: "CirclePause", text: `${paused} ${paused === 1 ? "loop en pausa" : "loops en pausa"}`, team: t.name, sub: "para retomar", teamId: t.id });
     if ((t.sessions?.length ?? 0) === 0 && (t.initiatives?.length ?? 0) === 0)
       alerts.push({ type: "info", icon: "Sparkles", text: "Equipo nuevo sin actividad", team: t.name, sub: "arrancar con la Fundacional", teamId: t.id });
     // Cadencia: equipo que ya arrancó pero se pasó de su ritmo.

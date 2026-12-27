@@ -33,7 +33,7 @@ export interface Stage {
 // Elegir la variable se hace en Exploración (módulo de diagnóstico) o al crear el loop.
 // Las claves internas NO cambian (focus/ideation/follow/learn).
 export const STAGES: Record<StageKey, Stage> = {
-  queue:       { key: "queue",       label: "Cola",          color: "var(--st-queue)",    n: "·" },
+  queue:       { key: "queue",       label: "Sin loop activo", color: "var(--st-queue)",    n: "·" },
   exploration: { key: "exploration", label: "Exploración",   color: "var(--st-explore)",  n: "◇", module: true },
   objectives:  { key: "objectives",  label: "Analizar",      color: "var(--st-focus)",    n: "1" }, // legacy → se pliega en focus
   focus:       { key: "focus",       label: "Analizar",      color: "var(--st-focus)",    n: "1", sub: "priorizá y llegá a la causa raíz" },

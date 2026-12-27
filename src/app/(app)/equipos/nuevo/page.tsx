@@ -92,7 +92,7 @@ export default function NuevoEquipoPage() {
         </Card>
         <div style={{ marginTop: 16, padding: "12px 14px", background: "color-mix(in srgb, var(--st-explore) 8%, transparent)", border: "1px solid var(--line)", borderRadius: "var(--r-md)", display: "flex", alignItems: "center", gap: 10, fontSize: "var(--t-sm)" }}>
           <Icon name="Handshake" size={16} style={{ color: "var(--st-explore)" }} />
-          <span><b>Próximo paso:</b> hacé la <b style={{ color: "var(--st-explore)" }}>Sesión Fundacional</b> con el equipo antes de la primera iniciativa.</span>
+          <span><b>Próximo paso:</b> hacé la <b style={{ color: "var(--st-explore)" }}>Sesión Fundacional</b> con el equipo antes del primer loop.</span>
         </div>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 18 }}>
           <Button variant="ghost" onClick={() => router.push("/organizaciones")}>Organizaciones</Button>

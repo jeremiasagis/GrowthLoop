@@ -37,7 +37,7 @@ export default function ReportePage() {
   const sessions = team.sessions.slice(0, 12);
 
   const kpis = [
-    { label: "Iniciativas en curso", value: activeInits, icon: "Target" },
+    { label: "Loops en curso", value: activeInits, icon: "Target" },
     { label: "Sesiones realizadas", value: team.sessions.length, icon: "History" },
     { label: "Pulso actual", value: last ? `${to5(overall).toFixed(1)}/5` : "—", icon: "Activity" },
     { label: "Confianza", value: team.psychSafety ? `${to5(team.psychSafety).toFixed(1)}/5` : "—", icon: "HeartPulse" },
@@ -142,9 +142,9 @@ export default function ReportePage() {
         </div>
 
         {/* iniciativas */}
-        <h2 style={{ fontSize: 17, fontWeight: 800, marginBottom: 12 }}>Iniciativas ({inits.length})</h2>
+        <h2 style={{ fontSize: 17, fontWeight: 800, marginBottom: 12 }}>Loops ({inits.length})</h2>
         <div style={{ ...box, padding: 0, marginBottom: 28, overflow: "hidden" }}>
-          {inits.length === 0 ? <div style={{ color: C.faint, fontSize: 14, textAlign: "center", padding: 18 }}>Sin iniciativas todavía.</div> : (
+          {inits.length === 0 ? <div style={{ color: C.faint, fontSize: 14, textAlign: "center", padding: 18 }}>Sin loops todavía.</div> : (
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
                 <tr style={{ background: C.chip, textAlign: "left", color: C.soft }}>

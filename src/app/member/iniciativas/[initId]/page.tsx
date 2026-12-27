@@ -57,7 +57,7 @@ export default function MemberLoopDetail() {
 
   if (!team) return <div className="screen-pad"><Card pad={24}><p className="muted">No estás asignado a un equipo.</p></Card></div>;
   const init = (team.initiatives ?? []).find((i) => i.id === params.initId);
-  if (!init) return <div className="screen-pad"><Card pad={24}><p className="muted">No encontramos esta iniciativa.</p></Card></div>;
+  if (!init) return <div className="screen-pad"><Card pad={24}><p className="muted">No encontramos este loop.</p></Card></div>;
 
   const thread = loopThread(init);
   const isLiveHere = !!live && live.initiativeId === init.id;
@@ -79,7 +79,7 @@ export default function MemberLoopDetail() {
 
   return (
     <div className="screen-pad" style={{ maxWidth: 820 }}>
-      <button onClick={() => router.push("/member/iniciativas")} className="muted" style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "var(--t-xs)", fontWeight: 600, marginBottom: 10 }}><Icon name="ChevronLeft" size={13} /> Iniciativas</button>
+      <button onClick={() => router.push("/member/iniciativas")} className="muted" style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "var(--t-xs)", fontWeight: 600, marginBottom: 10 }}><Icon name="ChevronLeft" size={13} /> Loops</button>
 
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 6 }}>
         <h1 style={{ fontSize: "var(--t-2xl)", fontWeight: 800, letterSpacing: "-0.02em", minWidth: 0 }}>{init.title}</h1>

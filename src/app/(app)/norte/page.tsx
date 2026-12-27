@@ -14,7 +14,7 @@ type Action = {
 };
 
 const ACTIONS: Action[] = [
-  { kind: "triage", label: "¿Qué necesita mi atención?", sub: "Norte escanea todos los equipos y prioriza lo urgente: inactividad, clima cayendo, iniciativas frenadas, vencimientos.", icon: "BellRing" },
+  { kind: "triage", label: "¿Qué necesita mi atención?", sub: "Norte escanea todos los equipos y prioriza lo urgente: inactividad, clima cayendo, loops frenados, vencimientos.", icon: "BellRing" },
   { kind: "orgReport", label: "Reporte unificado de la organización", sub: "Un informe ejecutivo con el estado de todos los equipos y los temas que se repiten.", icon: "FileBarChart" },
   { kind: "retroPlan", label: "¿Qué retro le conviene a cada equipo?", sub: "Norte mira la etapa y el clima de cada equipo y recomienda el próximo paso.", icon: "Radio" },
   { kind: "libraryDigest", label: "Resumen de aprendizajes", sub: "Destila la biblioteca de toda la organización en patrones y aprendizajes transferibles.", icon: "Library" },
@@ -55,12 +55,12 @@ function buildOrgReport(org: Org, teams: Team[]): string {
     if (t.data?.objective?.text) L.push(`Objetivo del equipo: ${t.data.objective.text}.`);
     const inits = getInitiatives(t.id);
     if (inits.length) {
-      L.push(`Iniciativas (${inits.length}):`);
+      L.push(`Loops (${inits.length}):`);
       for (const i of inits) {
         const dec = i.data?.learn?.decision;
         L.push(`- ${i.title} — etapa ${STAGES[i.stage]?.label ?? i.stage}, estado ${i.status}${dec ? `, decisión: ${dec}` : ""}.`);
       }
-    } else L.push("Sin iniciativas todavía.");
+    } else L.push("Sin loops todavía.");
     const lib = t.data?.library ?? [];
     if (lib.length) L.push(`Aprendizajes en biblioteca: ${lib.length}.`);
     return L.join("\n");
@@ -73,7 +73,7 @@ function buildRetroPlan(teams: Team[]): string {
     const inits = getInitiatives(t.id);
     const active = inits.filter((i) => i.status === "active").length;
     const last = t.sessions?.[t.sessions.length - 1];
-    return `### ${t.name}\n- ${teamLine(t)}\n- Iniciativas activas: ${active} (de ${inits.length}).\n- Última sesión: ${last ? `${last.stage ?? "—"} (${last.date ?? "—"})` : "ninguna registrada"}.`;
+    return `### ${t.name}\n- ${teamLine(t)}\n- Loops activos: ${active} (de ${inits.length}).\n- Última sesión: ${last ? `${last.stage ?? "—"} (${last.date ?? "—"})` : "ninguna registrada"}.`;
   });
   return joinBudget("", records, "\n\n", CTX_BUDGET, "equipos");
 }
@@ -98,7 +98,7 @@ function buildTriage(teams: Team[]): string {
 
     const inits = getInitiatives(t.id);
     const active = inits.filter((i) => i.status === "active");
-    if (active.length && last !== null && last >= 14) al.push(`${active.length} iniciativa(s) activa(s) sin movimiento reciente.`);
+    if (active.length && last !== null && last >= 14) al.push(`${active.length} loop(s) activo(s) sin movimiento reciente.`);
     for (const i of inits) {
       const overdue = i.data?.consolidate?.pending ? daysSince(i.data.consolidate.due) : null;
       if (overdue !== null && overdue > 0) al.push(`Consolidación vencida hace ${overdue} días en "${i.title}".`);

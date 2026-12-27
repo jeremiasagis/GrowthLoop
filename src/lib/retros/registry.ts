@@ -344,7 +344,7 @@ export const RETRO_REGISTRY: RetroDefinition[] = [
   {
     id: "exploration-close", name: "Cierre de Exploración → mapa de mejoras", stage: "exploration", category: "growthloop",
     description: "Consolidar lo descubierto, priorizar en equipo y generar el mapa de mejoras.",
-    purpose: "La plataforma junta las variables candidatas de todas las retros de Exploración, el equipo vota con 3 puntos en anónimo, y el resultado se convierte en el mapa: la variable 1 arranca como iniciativa activa y el resto queda en cola.",
+    purpose: "La plataforma junta las variables candidatas de todas las retros de Exploración, el equipo vota con 3 puntos en anónimo, y el resultado se convierte en el mapa: la variable 1 arranca como loop activo y el resto queda en cola.",
     duration: 20, minDuration: 15, maxDuration: 30, anonymous: true, asyncAvailable: false, sensitive: false, recommended: false,
     note: "Hacela cuando sientan que ya exploraron suficiente",
     phases: [

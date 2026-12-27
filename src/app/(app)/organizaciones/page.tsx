@@ -56,9 +56,9 @@ function TeamRichCard({ team, onOpen }: { team: Team; onOpen: () => void }) {
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: "var(--card-2)", borderRadius: "var(--r-md)", border: "1px solid var(--line)" }}>
         <span style={{ color: focusInit ? "var(--st-proof)" : "var(--ink-3)", display: "inline-flex" }}><Icon name="Target" size={16} /></span>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div className="muted" style={{ fontSize: "var(--t-xs)" }}>Iniciativa activa</div>
+          <div className="muted" style={{ fontSize: "var(--t-xs)" }}>Loop activo</div>
           <div style={{ fontSize: "var(--t-sm)", fontWeight: 600, color: focusInit ? "var(--ink-0)" : "var(--ink-3)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            {focusInit?.title || "Sin iniciativas todavía"}
+            {focusInit?.title || "Sin loops todavía"}
           </div>
         </div>
         {activeInits.length > 0 && (
@@ -100,7 +100,7 @@ function TeamRichCard({ team, onOpen }: { team: Team; onOpen: () => void }) {
 
       {isNew && (
         <div style={{ fontSize: "var(--t-xs)", color: "var(--ink-3)", display: "flex", alignItems: "center", gap: 6 }}>
-          <Icon name="Sparkles" size={13} /> Equipo nuevo · arrancá creando su primera iniciativa
+          <Icon name="Sparkles" size={13} /> Equipo nuevo · arrancá con su primera sesión
         </div>
       )}
 

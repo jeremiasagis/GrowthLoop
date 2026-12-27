@@ -111,8 +111,8 @@ export function teamProgress(team: Team, nowMs: number = Date.now()): TeamProgre
   // Misión actual: la primera acción pendiente del recorrido.
   let mission: TeamProgress["mission"] = null;
   if (!data.foda) mission = { label: "Hagan el FODA del equipo", href: `/equipos/${team.id}/fundaciones` };
-  else if (!(data.objective || (team.objectives ?? []).length)) mission = { label: "Definí el primer objetivo", tab: "seguimiento" };
-  else if (!inits.length) mission = { label: "Creen la primera iniciativa", tab: "seguimiento" };
+  else if (!team.sessions.length) mission = { label: "Hagan su primera sesión", tab: "seguimiento" };
+  else if (!inits.length) mission = { label: "Conviertan lo que salió de una sesión en su primer loop", tab: "seguimiento" };
   else if (streak === 0) mission = { label: "Retomen el ritmo: abran una sesión", tab: "seguimiento" };
   else {
     const active = inits.find((i) => i.status === "active");
